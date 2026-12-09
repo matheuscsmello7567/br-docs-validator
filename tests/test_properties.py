@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import random
 
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from br_docs_validator import cnpj, cpf
+
+# No per-example deadline: a cold CI runner must not turn into a flaky failure.
+settings.register_profile("ci", deadline=None)
+settings.load_profile("ci")
 
 seeds = st.integers(min_value=0, max_value=2**32 - 1)
 

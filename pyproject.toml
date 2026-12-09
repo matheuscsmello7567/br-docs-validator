@@ -28,6 +28,7 @@ dev = [
     "pytest-cov>=6",
     "hypothesis>=6",
     "mypy>=1.13",
+    "ruff>=0.17",
 ]
 
 [tool.pytest.ini_options]
