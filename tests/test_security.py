@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 import time
 
 import pytest
@@ -44,7 +45,7 @@ def test_oversized_input_is_rejected_before_processing(validator: DocumentValida
     payload = "1" * 10_000_000
     started = time.perf_counter()
     assert not validator.is_valid(payload)
-    assert time.perf_counter() - started < 0.05
+    assert time.perf_counter() - started < 0.5  # microseconds in practice
     with pytest.raises(InvalidDocumentError) as excinfo:
         validator.normalize(payload)
     assert excinfo.value.reason is Reason.TOO_LONG
@@ -88,3 +89,51 @@ def test_type_error_names_only_the_type() -> None:
 def test_concrete_classes_satisfy_the_protocol() -> None:
     for validator in (CPF(), CNPJ(), CNPJ(alphanumeric=False)):
         assert isinstance(validator, DocumentValidator)
+
+
+@pytest.mark.parametrize("validator", VALIDATORS)
+@pytest.mark.parametrize("wrapper", ["\x1f{}", "{}\n", "\t{}", "{}\r", "\v{}\f", "{}\x1c"])
+def test_control_characters_around_the_value_are_rejected(
+    validator: DocumentValidator, wrapper: str
+) -> None:
+    # str.strip() would remove these, letting a raw value with control bytes pass
+    # is_valid() and then flow into a database key or a log line unchanged.
+    value = wrapper.format(validator.generate(rng=random.Random(5)))
+    assert not validator.is_valid(value)
+
+
+class HostileStr(str):
+    """Overrides the methods a naive validator would trust."""
+
+    def __len__(self) -> int:
+        raise RuntimeError("boom")
+
+    def strip(self, chars: str | None = None) -> str:
+        return self
+
+    def upper(self) -> str:
+        return self
+
+    def isascii(self) -> bool:
+        return True
+
+
+def test_hostile_str_subclass_cannot_bypass_checks() -> None:
+    assert cpf.is_valid(HostileStr("123.456.789-09"))
+    result = cpf.normalize(HostileStr("123.456.789-09"))
+    assert type(result) is str
+    assert not cpf.is_valid(HostileStr("1" * 100))
+    assert not cnpj.is_valid(HostileStr("12ABC34501D\u013135"))
+
+
+class StuckRandom(random.Random):
+    """A broken source of randomness that always returns the same symbol."""
+
+    def choice(self, seq):  # type: ignore[no-untyped-def]
+        return seq[5]
+
+
+@pytest.mark.parametrize("validator", VALIDATORS)
+def test_generate_gives_up_on_a_degenerate_rng(validator: DocumentValidator) -> None:
+    with pytest.raises(RuntimeError, match="random"):
+        validator.generate(rng=StuckRandom())

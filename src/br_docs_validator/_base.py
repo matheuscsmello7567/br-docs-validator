@@ -10,6 +10,8 @@ from ._core import MAX_INPUT_LENGTH, apply_mask, strip_mask
 from .exceptions import InvalidDocumentError, Reason
 
 _SYSTEM_RANDOM = random.SystemRandom()
+#: A sane random source needs one or two tries; a broken one must not hang us.
+_MAX_GENERATION_ATTEMPTS = 1_000
 
 
 @runtime_checkable
@@ -51,10 +53,14 @@ class _Document(ABC):
     def normalize(self, value: str) -> str:
         if not isinstance(value, str):
             raise TypeError(f"{self.name} must be a str, not {type(value).__name__}")
+        # Work on an exact str: a subclass could override len(), strip(), upper()...
+        value = str.__str__(value)
         # Bound the work before touching the content (OWASP: input validation, DoS).
         if len(value) > MAX_INPUT_LENGTH:
             raise self._error(Reason.TOO_LONG)
-        value = value.strip()
+        # Only plain spaces are forgiven. str.strip() would also eat tabs, newlines
+        # and control bytes that the caller may still hold in the raw value.
+        value = value.strip(" ")
         # Check ASCII *before* upper(): the dotless i (U+0131) uppercases to "I"
         # and the long s (U+017F) to "S", which would smuggle non-ASCII input in.
         if not value.isascii():
@@ -73,16 +79,19 @@ class _Document(ABC):
     def format(self, value: str) -> str:
         return apply_mask(self.normalize(value), self.mask)
 
-    def _finish(self, body: str, *, formatted: bool) -> str:
-        document = self._with_check_digits(body)
-        return apply_mask(document, self.mask) if formatted else document
+    def _generate(
+        self, alphabet: str, length: int, *, formatted: bool, rng: random.Random | None
+    ) -> str:
+        source = _SYSTEM_RANDOM if rng is None else rng
+        for _ in range(_MAX_GENERATION_ATTEMPTS):
+            body = "".join(source.choice(alphabet) for _ in range(length))
+            if len(set(body)) > 1:
+                document = self._with_check_digits(body)
+                return apply_mask(document, self.mask) if formatted else document
+        raise RuntimeError("the random source keeps producing repeated sequences")
 
     def _error(self, reason: Reason) -> InvalidDocumentError:
         return InvalidDocumentError(self.name, reason)
-
-    @staticmethod
-    def _rng(rng: random.Random | None) -> random.Random:
-        return _SYSTEM_RANDOM if rng is None else rng
 
     @abstractmethod
     def _has_allowed_characters(self, bare: str) -> bool:

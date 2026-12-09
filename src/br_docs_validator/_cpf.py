@@ -20,12 +20,12 @@ class CPF(_Document):
     mask: ClassVar[str] = "###.###.###-##"
 
     def generate(self, *, formatted: bool = False, rng: random.Random | None = None) -> str:
-        """Return a synthetic CPF. It satisfies the algorithm; it identifies nobody."""
-        source = self._rng(rng)
-        while True:
-            body = "".join(source.choice(_DIGIT_ALPHABET) for _ in range(9))
-            if len(set(body)) > 1:
-                return self._finish(body, formatted=formatted)
+        """Return a random CPF that satisfies the algorithm, for tests and fixtures.
+
+        It is not looked up anywhere, so it may coincide with a real person's CPF:
+        never use generated numbers outside test data.
+        """
+        return self._generate(_DIGIT_ALPHABET, 9, formatted=formatted, rng=rng)
 
     def _has_allowed_characters(self, bare: str) -> bool:
         return DIGITS.issuperset(bare)

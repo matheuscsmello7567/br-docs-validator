@@ -41,15 +41,15 @@ class CNPJ(_Document):
         rng: random.Random | None = None,
         alphanumeric: bool = False,
     ) -> str:
-        """Return a synthetic CNPJ; ``alphanumeric=True`` allows letters in the body."""
+        """Return a random CNPJ that satisfies the algorithm, for tests and fixtures.
+
+        ``alphanumeric=True`` allows letters in the body. The number is not looked up
+        anywhere and may coincide with a registered company.
+        """
         if alphanumeric and not self.alphanumeric:
             raise ValueError("this validator only accepts numeric CNPJs; alphanumeric is off")
         alphabet = _ALPHANUMERIC_ALPHABET if alphanumeric else _DIGIT_ALPHABET
-        source = self._rng(rng)
-        while True:
-            body = "".join(source.choice(alphabet) for _ in range(_BODY_LENGTH))
-            if len(set(body)) > 1:
-                return self._finish(body, formatted=formatted)
+        return self._generate(alphabet, _BODY_LENGTH, formatted=formatted, rng=rng)
 
     def _has_allowed_characters(self, bare: str) -> bool:
         body_alphabet = ALPHANUMERIC if self.alphanumeric else DIGITS

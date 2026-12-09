@@ -17,7 +17,7 @@ def test_valid_bare(value: str) -> None:
     assert cpf.is_valid(value)
 
 
-@pytest.mark.parametrize("value", ["123.456.789-09", " 123.456.789-09 ", "\t12345678909\n"])
+@pytest.mark.parametrize("value", ["123.456.789-09", " 123.456.789-09 ", "  12345678909"])
 def test_valid_masked_or_padded(value: str) -> None:
     assert cpf.is_valid(value)
     assert cpf.normalize(value) == "12345678909"
