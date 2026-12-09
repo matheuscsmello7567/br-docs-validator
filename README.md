@@ -59,7 +59,7 @@ The error message never contains the rejected value, and `err.reason` gives a ma
 ## Stack
 
 - Python 3.10+ standard library only: no runtime dependencies to audit or update.
-- Tests: pytest + [Hypothesis](https://hypothesis.readthedocs.io/) (property-based), 100% line coverage enforced in CI · Lint: ruff · Types: mypy `--strict` with `py.typed` · CI: GitHub Actions with uv.
+- Tests: pytest + [Hypothesis](https://hypothesis.readthedocs.io/) (property-based), 100% line coverage enforced in CI · Lint: ruff · Types: mypy `--strict` with `py.typed` · CI: GitHub Actions with uv on Python 3.10 to 3.14.
 
 ## Run
 
@@ -74,7 +74,7 @@ Prerequisite: [uv](https://docs.astral.sh/uv/). To use it in a project: `uv add 
 ```bash
 uv run pytest        # unit, security, property-based and README doctests
 uv run mypy          # strict type check
-uvx ruff check .     # lint
+uv run ruff check . # lint
 ```
 
 ## How the check digits work
@@ -95,7 +95,9 @@ Source: Receita Federal, [*Cálculo dos dígitos verificadores de CNPJ alfanumé
 - **Errors without personal data.** CPF and CNPJ numbers are personal data under the LGPD, and exception text ends up in logs. Messages are fixed strings plus a `Reason` enum; a test asserts that no fragment of the input appears in `str`, `repr` or `args`.
 - **Repeated sequences are rejected.** `000.000.000-00` and `00.000.000/0000-00` satisfy the arithmetic but are well-known fakes. This is a library convention, not a rule from the Receita.
 - **Lowercase is accepted and normalized.** The Receita issues uppercase letters; users type whatever they type. `normalize()` returns the canonical uppercase form.
-- **Injectable randomness for generators.** `generate()` uses `random.SystemRandom` by default and accepts any `random.Random`, so tests can pin a seed. Generated numbers are synthetic and identify no one.
+- **Injectable randomness for generators.** `generate()` uses `random.SystemRandom` by default and accepts any `random.Random`, so tests can pin a seed; a broken source raises instead of looping forever. Generated numbers are random, not looked up anywhere, so they may coincide with a real person or company: use them only as test data.
+- **Only plain spaces are trimmed.** `str.strip()` would also remove tabs, newlines and control bytes such as ``, so `is_valid(raw)` could be `True` while `raw` still carries them into a database key or a log line. Those inputs are rejected instead. Subclasses of `str` are copied to a plain `str` first, so overridden methods cannot bypass the checks.
+- **Keep tracebacks lean.** The library never puts the value in an error, but the rejected value still lives in the caller's stack frame. Avoid error reporters configured to capture local variables (`pytest --showlocals`, Sentry `include_local_variables`) around code that handles documents.
 
 ### A limitation found by property-based testing
 
