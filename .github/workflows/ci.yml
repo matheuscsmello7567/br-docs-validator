@@ -1,6 +1,7 @@
 # One workflow for both stacks: each job runs only if its manifest exists.
 #   pyproject.toml -> Python job (uv + ruff + mypy + pytest, Python 3.10-3.14)
 #   package.json   -> Node job (npm ci + lint + test + build)
+# Actions are pinned to full commit SHAs; Dependabot keeps them current.
 name: CI
 
 on:
@@ -18,7 +19,9 @@ jobs:
       python: ${{ steps.stack.outputs.python }}
       node: ${{ steps.stack.outputs.node }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: stack
         run: |
           echo "python=$([ -f pyproject.toml ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
@@ -27,7 +30,9 @@ jobs:
   hygiene:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: pre-commit (whitespace, yaml/json, large files, private keys)
         run: pipx run pre-commit run --all-files --show-diff-on-failure
 
@@ -42,8 +47,10 @@ jobs:
     env:
       UV_PYTHON: ${{ matrix.python-version }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # --locked fails if uv.lock is out of date instead of silently re-resolving.
       - run: uv sync --locked
       - name: Lint
@@ -62,8 +69,10 @@ jobs:
     if: needs.detect.outputs.node == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
           cache: npm
